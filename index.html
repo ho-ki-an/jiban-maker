@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>「地盤面」算定アプリ ー地盤面Makerー</title>
+<style>
+  :root{
+    --bg:#f5f5f4; --card:#ffffff; --line:#d6d3d1; --ink:#1c1917;
+    --sub:#57534e; --accent:#0f766e; --accent2:#0d9488; --warn:#b45309;
+    --warnbg:#fef3c7; --okbg:#ecfdf5; --hi:#f0fdfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    line-height:1.6;padding:24px;}
+  .wrap{max-width:920px;margin:0 auto;}
+  h1{font-size:40px;margin:0 0 2px;}
+  .header-img{width:100%;max-width:760px;height:auto;display:block;margin:6px 0 14px;}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 18px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:18px;margin-bottom:16px;}
+  .card h2{font-size:14px;margin:0 0 12px;color:var(--accent);
+    letter-spacing:.02em;border-bottom:1px solid var(--line);padding-bottom:8px;}
+  label{font-size:13px;color:var(--sub);display:block;margin-bottom:4px;}
+  input[type=text],input[type=number]{font-size:15px;padding:8px 10px;
+    border:1px solid var(--line);border-radius:7px;width:100%;background:#fff;}
+  input:focus{outline:2px solid var(--accent2);border-color:var(--accent2);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .row > div{flex:1;min-width:120px;}
+  button{font-size:14px;padding:9px 16px;border-radius:7px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;cursor:pointer;}
+  button.ghost{background:#fff;color:var(--accent);}
+  button:hover{filter:brightness(1.05);}
+  .hint{font-size:12px;color:var(--sub);margin-top:6px;}
+  .hint kbd{background:#f0f0ef;border:1px solid var(--line);border-radius:4px;
+    padding:1px 6px;font-size:11px;font-family:monospace;}
+  .entrybox{min-height:44px;border:1px dashed var(--line);border-radius:7px;
+    padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-content:flex-start;background:#fafaf9;}
+  .chip{background:var(--hi);border:1px solid var(--accent2);border-radius:20px;
+    padding:3px 12px;font-size:13px;display:inline-flex;gap:6px;align-items:center;}
+  .chip b{color:var(--accent);}
+  .chip span.x{cursor:pointer;color:var(--sub);font-weight:bold;}
+  .step{opacity:.45;pointer-events:none;transition:opacity .2s;}
+  .step.active{opacity:1;pointer-events:auto;}
+  table{border-collapse:collapse;width:auto;font-size:13px;margin-top:6px;}
+  th,td{border:2px solid var(--ink);padding:3px 7px;text-align:center;white-space:nowrap;}
+  th{background:#f5f5f4;font-weight:600;}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  tr.datum td{background:var(--okbg);font-weight:600;}
+  .result{font-size:15px;}
+  .bignum{font-size:30px;font-weight:700;color:var(--accent);
+    font-variant-numeric:tabular-nums;}
+  .formula{font-family:"SFMono-Regular",Consolas,monospace;font-size:17px;
+    background:#fafaf9;border:1px solid var(--line);border-radius:7px;padding:12px;
+    white-space:pre-wrap;line-height:1.7;}
+  .warn{background:var(--warnbg);border:1px solid var(--warn);color:#7c2d12;
+    border-radius:7px;padding:10px 12px;font-size:13px;margin-top:10px;}
+  .ok{background:var(--okbg);border:1px solid var(--accent2);color:#065f46;
+    border-radius:7px;padding:10px 12px;font-size:13px;margin-top:10px;}
+  .foot{font-size:11px;color:var(--sub);margin-top:8px;}
+  .btnrow{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  @media print{body{background:#fff;padding:0;} .noprint{display:none!important;}
+    .card{border:1px solid #999;break-inside:avoid;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>「地盤面」算定アプリ　ー地盤面Makerー</h1>
+  <p class="lead">台形積算÷周長で地盤面を算定します。</p>
+
+  <!-- STEP 1 高さ入力 -->
+  <div class="card step active" id="card1">
+    <h2>STEP 1 ── 各点の高さを入力（mm）</h2>
+    <div class="row noprint">
+      <div style="flex:2">
+        <label>高さ（BMからの数値を推奨）— 一周するので始点に戻る分（四角形なら5点）まで入力</label>
+        <input type="text" id="hInput" inputmode="decimal" placeholder="例: 1250　→ Enter で追加">
+      </div>
+    </div>
+    <p class="hint noprint"><kbd>Enter</kbd> で1点追加 ／ <kbd>Shift</kbd>+<kbd>Enter</kbd> で高さ入力を終了して距離入力へ ／ <kbd>Backspace</kbd>（空欄時）で直前を取消</p>
+    <div class="entrybox" id="hBox"><span class="hint">まだ入力がありません</span></div>
+  </div>
+
+  <!-- STEP 2 距離入力 -->
+  <div class="card step" id="card2">
+    <h2>STEP 2 ── 各点間の距離を入力（mm）</h2>
+    <p class="hint noprint" id="distGuide"></p>
+    <div class="row noprint">
+      <div style="flex:2">
+        <label id="distLabel">区間距離（数値）</label>
+        <input type="text" id="dInput" inputmode="decimal" placeholder="例: 8000　→ Enter で追加">
+      </div>
+    </div>
+    <p class="hint noprint"><kbd>Enter</kbd> で1区間追加 ／ <kbd>Shift</kbd>+<kbd>Enter</kbd> で計算実行 ／ <kbd>Backspace</kbd>（空欄時）で直前を取消</p>
+    <div class="entrybox" id="dBox"><span class="hint">まだ入力がありません</span></div>
+    <div class="btnrow noprint">
+      <button id="calcBtn">計算する</button>
+      <button class="ghost" id="resetBtn">最初からやり直す</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card step" id="card3">
+    <h2>計算結果</h2>
+    <div id="resultArea"></div>
+    <div class="btnrow noprint">
+      <button onclick="window.print()">印刷／PDF保存</button>
+      <button class="ghost" id="resetBtn2">最初からやり直す</button>
+    </div>
+    <p class="foot">根拠：建築基準法施行令第2条第2項（地盤面の定義）。接する位置の高低差が3mを超える場合は、3m以内ごとに区分して各々の平均地盤面を算定する必要があります（本アプリは超過の有無を判定し警告します）。</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const heights = [];   // 入力順（一周。末尾は始点に戻る）
+  const dists = [];     // 区間距離
+  const hInput = document.getElementById('hInput');
+  const dInput = document.getElementById('dInput');
+  const hBox = document.getElementById('hBox');
+  const dBox = document.getElementById('dBox');
+  const card1 = document.getElementById('card1');
+  const card2 = document.getElementById('card2');
+  const card3 = document.getElementById('card3');
+
+  function parseNum(s){
+    if(s===null) return null;
+    s = s.trim().replace(/,/g,'');
+    if(s==='') return null;
+    const v = Number(s);
+    return isFinite(v) ? v : null;
+  }
+  function ptName(i){ return 'P'+(i+1); }
+  function fmt(v){ return v.toLocaleString('ja-JP',{maximumFractionDigits:3}); }
+
+  function renderHBox(){
+    if(heights.length===0){ hBox.innerHTML='<span class="hint">まだ入力がありません</span>'; return; }
+    hBox.innerHTML='';
+    heights.forEach((h,i)=>{
+      const c=document.createElement('span'); c.className='chip';
+      c.innerHTML='<b>'+ptName(i)+'</b> '+fmt(h)+' <span class="x" data-i="'+i+'">×</span>';
+      hBox.appendChild(c);
+    });
+    hBox.querySelectorAll('.x').forEach(x=>x.onclick=()=>{heights.splice(+x.dataset.i,1);renderHBox();});
+  }
+  function renderDBox(){
+    if(dists.length===0){ dBox.innerHTML='<span class="hint">まだ入力がありません</span>'; return; }
+    dBox.innerHTML='';
+    dists.forEach((d,i)=>{
+      const c=document.createElement('span'); c.className='chip';
+      const seg = ptName(i)+'–'+ptName(i+1);
+      c.innerHTML='<b>'+seg+'</b> '+fmt(d)+' <span class="x" data-i="'+i+'">×</span>';
+      dBox.appendChild(c);
+    });
+    dBox.querySelectorAll('.x').forEach(x=>x.onclick=()=>{dists.splice(+x.dataset.i,1);renderDBox();updateDistGuide();});
+  }
+  function updateDistGuide(){
+    const need = Math.max(heights.length-1,0);
+    document.getElementById('distGuide').textContent =
+      '点数 '+heights.length+' に対し必要な区間数は '+need+'（現在 '+dists.length+' 区間入力済み）。区間 '+ptName(dists.length)+'–'+ptName(dists.length+1)+' を入力。';
+    document.getElementById('distLabel').textContent =
+      '区間距離 '+(dists.length<need?ptName(dists.length)+'–'+ptName(dists.length+1):'（必要数に到達）');
+  }
+
+  // STEP1 キー操作
+  hInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();
+      if(e.shiftKey){ // 終了 → STEP2
+        const v=parseNum(hInput.value); if(v!==null){heights.push(v);hInput.value='';renderHBox();}
+        if(heights.length<2){ alert('高さは2点以上入力してください。'); return; }
+        goStep2();
+      } else {
+        const v=parseNum(hInput.value);
+        if(v===null){ if(hInput.value.trim()!=='') alert('数値を入力してください。'); return; }
+        heights.push(v); hInput.value=''; renderHBox();
+      }
+    } else if(e.key==='Backspace' && hInput.value===''){
+      if(heights.length){ heights.pop(); renderHBox(); e.preventDefault(); }
+    }
+  });
+  // STEP2 キー操作
+  dInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();
+      if(e.shiftKey){
+        const v=parseNum(dInput.value); if(v!==null){dists.push(v);dInput.value='';renderDBox();updateDistGuide();}
+        calculate();
+      } else {
+        const v=parseNum(dInput.value);
+        if(v===null){ if(dInput.value.trim()!=='') alert('数値を入力してください。'); return; }
+        dists.push(v); dInput.value=''; renderDBox(); updateDistGuide();
+      }
+    } else if(e.key==='Backspace' && dInput.value===''){
+      if(dists.length){ dists.pop(); renderDBox(); updateDistGuide(); e.preventDefault(); }
+    }
+  });
+
+  function goStep2(){
+    card2.classList.add('active');
+    updateDistGuide();
+    dInput.focus();
+    card2.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  document.getElementById('calcBtn').onclick=calculate;
+  function reset(){
+    heights.length=0; dists.length=0; renderHBox(); renderDBox();
+    card2.classList.remove('active'); card3.classList.remove('active');
+    document.getElementById('resultArea').innerHTML='';
+    hInput.value=''; dInput.value=''; hInput.focus();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  document.getElementById('resetBtn').onclick=reset;
+  document.getElementById('resetBtn2').onclick=reset;
+
+  function calculate(){
+    if(heights.length<2){ alert('高さを2点以上入力してください。'); return; }
+    const need = heights.length-1;
+    if(dists.length!==need){
+      alert('区間距離は '+need+' 個必要です（現在 '+dists.length+' 個）。');
+      return;
+    }
+    if(dists.some(d=>d<=0)){ alert('区間距離は正の数で入力してください。'); return; }
+
+    const minH=Math.min(...heights), maxH=Math.max(...heights);
+    const minIdx=heights.indexOf(minH);
+    const perimeter = dists.reduce((s,d)=>s+d,0);
+
+    // 台形積算（BM基準の絶対高さをそのまま使用）
+    let area=0; const segs=[];
+    for(let i=0;i<need;i++){
+      const a=(heights[i]+heights[i+1])/2*dists[i];
+      area+=a;
+      segs.push({i,h0:heights[i],h1:heights[i+1],L:dists[i],area:a});
+    }
+    const jiban = area/perimeter;                 // 地盤面 ＝ 台形積算 ÷ 周長
+
+    const diff = maxH-minH;
+    const over3m = diff>3000;
+
+    // ---- 出力テーブル：点ごとの高さと次区間距離
+    let ptTable='<table><thead><tr><th>点名</th><th>高さ h (mm)</th><th>次区間距離 b (mm)</th></tr></thead><tbody>';
+    heights.forEach((h,i)=>{
+      ptTable+='<tr><td>'+ptName(i)+
+        '</td><td class="num">'+fmt(h)+
+        '</td><td class="num">'+(i<need?fmt(dists[i]):'—')+'</td></tr>';
+    });
+    ptTable+='</tbody></table>';
+
+    // ---- 区間ごとの台形面積
+    let segTable='<table><thead><tr><th>区間</th><th>(hᵢ+hᵢ₊₁)/2 (mm)</th><th>× 距離 b (mm)</th><th>区間面積 (mm²)</th></tr></thead><tbody>';
+    segs.forEach(s=>{
+      segTable+='<tr><td>'+ptName(s.i)+'–'+ptName(s.i+1)+
+        '</td><td class="num">'+fmt((s.h0+s.h1)/2)+
+        '</td><td class="num">'+fmt(s.L)+
+        '</td><td class="num">'+fmt(s.area)+'</td></tr>';
+    });
+    segTable+='<tr style="font-weight:600;background:#f5f5f4"><td>合計</td><td class="num">—</td><td class="num">周長 '+fmt(perimeter)+'</td><td class="num">'+fmt(area)+'</td></tr>';
+    segTable+='</tbody></table>';
+
+    // ---- 計算式
+    const segExpr = segs.map(s=>'('+fmt(s.h0)+'+'+fmt(s.h1)+')/2×'+fmt(s.L)).join('\n  + ');
+    const formula =
+      '周長 ΣL = '+dists.map(fmt).join(' + ')+' = '+fmt(perimeter)+' mm\n\n'+
+      '台形積算 ΣA =\n  '+segExpr+'\n  = '+fmt(area)+' mm²\n\n'+
+      '地盤面 = ΣA ÷ ΣL = '+fmt(area)+' ÷ '+fmt(perimeter)+' = '+fmt(jiban)+' mm';
+
+    const judge = over3m
+      ? '<div class="warn"><b>⚠ 高低差が3mを超えています</b>（最高 '+fmt(maxH)+' − 最低 '+fmt(minH)+' = '+fmt(diff)+' mm）。施行令第2条第2項後段により、高低差3m以内ごとに区分し、区分ごとに平均地盤面を算定する必要があります。本結果（単一地盤面）はそのままでは使用できません。</div>'
+      : '<div class="ok">高低差 '+fmt(diff)+' mm ≦ 3,000 mm。施行令第2条第2項により、単一の地盤面として算定できます。</div>';
+
+    document.getElementById('resultArea').innerHTML =
+      '<p class="result">地盤面（基準 BM／設計GL からの高さ）</p>'+
+      '<p class="bignum">'+fmt(jiban)+' mm</p>'+
+      judge+
+      '<h2 style="margin-top:18px">入力した各点</h2>'+ptTable+
+      '<h2 style="margin-top:18px">区間ごとの台形面積</h2>'+segTable+
+      '<h2 style="margin-top:18px">計算式</h2><div class="formula">'+formula+'</div>';
+
+    card3.classList.add('active');
+    card3.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  hInput.focus();
+})();
+</script>
+</body>
+</html>
