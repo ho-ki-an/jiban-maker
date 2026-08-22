@@ -102,6 +102,9 @@
     </div>
     <p class="hint noprint"><kbd>Enter</kbd> で1点追加 ／ <kbd>Shift</kbd>+<kbd>Enter</kbd> で高さ入力を終了して距離入力へ ／ <kbd>Backspace</kbd>（空欄時）で直前を取消</p>
     <div class="entrybox" id="hBox"><span class="hint">まだ入力がありません</span></div>
+    <div class="btnrow noprint">
+      <button class="ghost" id="resetStep1Btn">STEP 1 だけやり直す</button>
+    </div>
   </div>
 
   <!-- STEP 2 距離入力 -->
@@ -294,6 +297,22 @@
   }
   document.getElementById('resetBtn').onclick=reset;
   document.getElementById('resetBtn2').onclick=reset;
+
+  // STEP1（高さ）だけを消去。区間距離・物件名は保持する
+  function resetStep1(){
+    if(heights.length===0){ hInput.value=''; hInput.focus(); return; }
+    if(!confirm('STEP 1（各点の高さ）の入力だけを消去します。\nSTEP 2 の区間距離と物件名は残ります。よろしいですか？')) return;
+    heights.length=0;
+    renderHBox();
+    updateDistGuide();
+    card2.classList.remove('active');
+    card3.classList.remove('active');
+    document.getElementById('resultArea').innerHTML='';
+    hInput.value=''; hInput.focus();
+    save();
+    card1.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  document.getElementById('resetStep1Btn').onclick=resetStep1;
 
   // ---- ファイル書出／読込 ----
   function exportFile(){
