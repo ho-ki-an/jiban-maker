@@ -405,7 +405,7 @@
     const pn=(document.getElementById('projName').value||'').trim();
     document.getElementById('resultArea').innerHTML =
       (pn?'<p class="result" style="font-weight:600">物件名：'+pn.replace(/[<>&]/g,'')+'</p>':'')+
-      '<p class="result">地盤面（基準 BM／設計GL からの高さ）</p>'+
+      '<p class="result">地盤面（入力した基準からの高さ）</p>'+
       '<p class="bignum">'+fmt(jiban)+' mm</p>'+
       judge+
       '<h2 style="margin-top:18px">入力した各点</h2>'+ptTable+
